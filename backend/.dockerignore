@@ -1,0 +1,10 @@
+*
+!pyproject.toml
+!nadi/
+!sql/
+!benchmarks/
+benchmarks/*
+!benchmarks/latest.json
+**/__pycache__/
+**/*.pyc
+**/.env*

@@ -1,0 +1,64 @@
+{
+  "generated_at": "2026-12-17T23:23:40.569096+00:00",
+  "server_version": 180007,
+  "rows": 250000,
+  "targets": 20,
+  "start": "2026-11-17T23:00:00+00:00",
+  "end": "2026-12-17T23:00:00+00:00",
+  "runs": 3,
+  "view_build_ms": 2371.179,
+  "method": "Median warm read. Global uses a benchmark-only exact 30-day snapshot. Hourly uses mv_hourly_metrics. Failure transitions use indexed raw samples. View build time is separate and includes client round trips.",
+  "queries": [
+    {
+      "name": "global_p95_30d",
+      "before": {
+        "execution_time_ms": 135.689,
+        "shared_hit_blocks": 2841,
+        "shared_read_blocks": 0,
+        "plan": "Aggregate  (cost=9090.51..9090.53 rows=1 width=56) (actual time=135.014..135.016 rows=1.00 loops=1)\n  Buffers: shared hit=2841, temp read=1686 written=982\n  ->  Seq Scan on flat  (cost=0.00..6591.00 rows=249950 width=5) (actual time=0.015..30.987 rows=250000.00 loops=1)\n        Filter: ((checked_at >= '2026-11-17 23:00:00+00'::timestamp with time zone) AND (checked_at < '2026-12-17 23:00:00+00'::timestamp with time zone))\n        Buffers: shared hit=2841\nPlanning Time: 0.091 ms\nExecution Time: 135.689 ms"
+      },
+      "after": {
+        "execution_time_ms": 0.032,
+        "shared_hit_blocks": 1,
+        "shared_read_blocks": 0,
+        "plan": "Seq Scan on mv_global_30d  (cost=0.00..1.01 rows=1 width=31) (actual time=0.012..0.013 rows=1.00 loops=1)\n  Buffers: shared hit=1\nPlanning Time: 0.037 ms\nExecution Time: 0.032 ms"
+      },
+      "speedup": 4240.28,
+      "result_rows": 1
+    },
+    {
+      "name": "target_hourly_rollup_7d",
+      "before": {
+        "execution_time_ms": 29.021,
+        "shared_hit_blocks": 2879,
+        "shared_read_blocks": 0,
+        "plan": "GroupAggregate  (cost=6505.45..6905.42 rows=2495 width=48) (actual time=24.743..28.958 rows=168.00 loops=1)\n  Group Key: (date_trunc('hour'::text, checked_at, 'UTC'::text))\n  Buffers: shared hit=2879\n  ->  Gather Merge  (cost=6505.45..6820.92 rows=2768 width=13) (actual time=24.716..28.366 rows=2916.00 loops=1)\n        Workers Planned: 1\n        Workers Launched: 1\n        Buffers: shared hit=2879\n        ->  Sort  (cost=5505.44..5509.51 rows=1628 width=13) (actual time=18.586..18.655 rows=1458.00 loops=2)\n              Sort Key: (date_trunc('hour'::text, checked_at, 'UTC'::text))\n              Sort Method: quicksort  Memory: 103kB\n              Buffers: shared hit=2879\n              Worker 0:  Sort Method: quicksort  Memory: 86kB\n              ->  Parallel Seq Scan on flat  (cost=0.00..5418.60 rows=1628 width=13) (actual time=11.467..16.247 rows=1458.00 loops=2)\n                    Filter: ((checked_at >= '2026-12-10 23:00:00+00'::timestamp with time zone) AND (checked_at < '2026-12-17 23:00:00+00'::timestamp with time zone) AND (target_id = '7'::smallint))\n                    Rows Removed by Filter: 123542\n                    Buffers: shared hit=2841\nPlanning Time: 0.122 ms\nExecution Time: 29.021 ms"
+      },
+      "after": {
+        "execution_time_ms": 0.115,
+        "shared_hit_blocks": 6,
+        "shared_read_blocks": 0,
+        "plan": "Index Scan using idx_mv_hourly_metrics_target_hour on mv_hourly_metrics  (cost=0.29..224.94 rows=168 width=48) (actual time=0.030..0.080 rows=168.00 loops=1)\n  Index Cond: ((target_id = '7'::smallint) AND (bucket_hour >= '2026-12-10 23:00:00+00'::timestamp with time zone) AND (bucket_hour < '2026-12-17 23:00:00+00'::timestamp with time zone))\n  Index Searches: 1\n  Buffers: shared hit=6\nPlanning Time: 0.095 ms\nExecution Time: 0.115 ms"
+      },
+      "speedup": 252.36,
+      "result_rows": 168
+    },
+    {
+      "name": "recent_failures_scan",
+      "before": {
+        "execution_time_ms": 307.965,
+        "shared_hit_blocks": 2841,
+        "shared_read_blocks": 0,
+        "plan": "Subquery Scan on events  (cost=32651.56..40775.73 rows=35 width=12) (actual time=156.767..306.975 rows=68.00 loops=1)\n  Filter: (events.was_up AND (NOT events.is_up) AND (events.checked_at >= '2026-12-16 23:00:00+00'::timestamp with time zone))\n  Rows Removed by Filter: 249932\n  Buffers: shared hit=2841, temp read=828 written=831\n  ->  WindowAgg  (cost=32651.56..37651.04 rows=249975 width=14) (actual time=148.888..290.055 rows=250000.00 loops=1)\n        Window: w1 AS (PARTITION BY flat.target_id ORDER BY flat.checked_at)\n        Storage: Memory  Maximum Storage: 17kB\n        Buffers: shared hit=2841, temp read=828 written=831\n        ->  Sort  (cost=32651.54..33276.48 rows=249975 width=13) (actual time=148.874..182.098 rows=250000.00 loops=1)\n              Sort Key: flat.target_id, flat.checked_at\n              Sort Method: external merge  Disk: 6624kB\n              Buffers: shared hit=2841, temp read=828 written=831\n              ->  Seq Scan on flat  (cost=0.00..5966.00 rows=249975 width=13) (actual time=0.017..33.218 rows=250000.00 loops=1)\n                    Filter: (checked_at < '2026-12-17 23:00:00+00'::timestamp with time zone)\n                    Buffers: shared hit=2841\nPlanning Time: 0.095 ms\nExecution Time: 307.965 ms"
+      },
+      "after": {
+        "execution_time_ms": 13.823,
+        "shared_hit_blocks": 280,
+        "shared_read_blocks": 0,
+        "plan": "Subquery Scan on changes  (cost=2769.82..3043.93 rows=703 width=12) (actual time=9.053..13.730 rows=68.00 loops=1)\n  Filter: (changes.was_up AND (NOT changes.is_up) AND (changes.checked_at >= '2026-12-16 23:00:00+00'::timestamp with time zone))\n  Rows Removed by Filter: 8272\n  Buffers: shared hit=280\n  CTE recent\n    ->  Bitmap Heap Scan on probe_results_2026_12 probe_results_3  (cost=14.14..1783.17 rows=8415 width=13) (actual time=0.745..1.972 rows=8320.00 loops=1)\n          Recheck Cond: ((checked_at >= '2026-12-16 23:00:00+00'::timestamp with time zone) AND (checked_at < '2026-12-17 23:00:00+00'::timestamp with time zone))\n          Rows Removed by Index Recheck: 9076\n          Heap Blocks: lossy=198\n          Buffers: shared hit=200\n          ->  Bitmap Index Scan on probe_results_2026_12_checked_at_idx  (cost=0.00..12.03 rows=10869 width=0) (actual time=0.015..0.015 rows=1980.00 loops=1)\n                Index Cond: ((checked_at >= '2026-12-16 23:00:00+00'::timestamp with time zone) AND (checked_at < '2026-12-17 23:00:00+00'::timestamp with time zone))\n                Index Searches: 1\n                Buffers: shared hit=2\n  ->  WindowAgg  (cost=986.65..1155.33 rows=8435 width=14) (actual time=9.025..13.135 rows=8340.00 loops=1)\n        Window: w1 AS (PARTITION BY recent.target_id ORDER BY recent.checked_at)\n        Storage: Memory  Maximum Storage: 17kB\n        Buffers: shared hit=280\n        ->  Sort  (cost=986.63..1007.71 rows=8435 width=13) (actual time=9.010..9.462 rows=8340.00 loops=1)\n              Sort Key: recent.target_id, recent.checked_at\n              Sort Method: quicksort  Memory: 710kB\n              Buffers: shared hit=280\n              ->  Append  (cost=0.00..436.57 rows=8435 width=13) (actual time=0.748..6.617 rows=8340.00 loops=1)\n                    Buffers: shared hit=280\n                    ->  CTE Scan on recent  (cost=0.00..168.30 rows=8415 width=13) (actual time=0.748..3.837 rows=8320.00 loops=1)\n                          Storage: Memory  Maximum Storage: 519kB\n                          Buffers: shared hit=200\n                    ->  Nested Loop  (cost=190.18..226.10 rows=20 width=13) (actual time=1.919..2.063 rows=20.00 loops=1)\n                          Buffers: shared hit=80\n                          ->  HashAggregate  (cost=189.34..189.54 rows=20 width=4) (actual time=1.883..1.887 rows=20.00 loops=1)\n                                Group Key: recent_1.target_id\n                                Batches: 1  Memory Usage: 32kB\n                                ->  CTE Scan on recent recent_1  (cost=0.00..168.30 rows=8415 width=4) (actual time=0.001..0.636 rows=8320.00 loops=1)\n                                      Storage: Memory  Maximum Storage: 519kB\n                          ->  Limit  (cost=0.84..1.82 rows=1 width=9) (actual time=0.008..0.008 rows=1.00 loops=20)\n                                Buffers: shared hit=80\n                                ->  Append  (cost=0.84..11843.65 rows=12078 width=9) (actual time=0.008..0.008 rows=1.00 loops=20)\n                                      Buffers: shared hit=80\n                                      ->  Index Scan using probe_results_2026_12_target_id_checked_at_idx on probe_results_2026_12 probe_results_2  (cost=0.42..6649.90 rows=6644 width=9) (actual time=0.008..0.008 rows=1.00 loops=20)\n                                            Index Cond: ((target_id = recent_1.target_id) AND (checked_at < '2026-12-16 23:00:00+00'::timestamp with time zone))\n                                            Index Searches: 20\n                                            Buffers: shared hit=80\n                                      ->  Index Scan using probe_results_2026_11_target_id_checked_at_idx on probe_results_2026_11 probe_results_1  (cost=0.42..5133.36 rows=5434 width=9) (never executed)\n                                            Index Cond: ((target_id = recent_1.target_id) AND (checked_at < '2026-12-16 23:00:00+00'::timestamp with time zone))\n                                            Index Searches: 0\nPlanning:\n  Buffers: shared hit=3\nPlanning Time: 0.420 ms\nExecution Time: 13.823 ms"
+      },
+      "speedup": 22.28,
+      "result_rows": 68
+    }
+  ]
+}

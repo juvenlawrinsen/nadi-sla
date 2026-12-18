@@ -3,6 +3,7 @@ name: Probe public services
 "on":
   schedule:
     - cron: '*/15 * * * *'
+      timezone: "Etc/UTC"
   workflow_dispatch:
 
 permissions:

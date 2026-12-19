@@ -122,4 +122,15 @@ npm run build
 
 - **Database dan API.** Migrasikan database tujuan terlebih dahulu. Bangun image dengan `docker build -t nadi-api backend`. Kontainer menjalankan Uvicorn pada port 8000 dan memeriksa `/api/health`. Sediakan `DATABASE_URL` dan, bila diperlukan, `ADMIN_TOKEN` saat runtime. Atur `CORS_ORIGINS` sebagai array JSON berisi origin frontend yang diizinkan.
 - **Frontend.** Gunakan `frontend/` sebagai direktori proyek Vercel. Atur `NEXT_PUBLIC_API_BASE_URL` ke origin HTTPS API tanpa akhiran `/api` sebelum build. Variabel berawalan `NEXT_PUBLIC_` hanya boleh berisi informasi publik.
-- **Pengukuran terjadwal.** Simpan `DATABASE_URL` sebagai secret GitHub Actions untuk [workflow probe](.github/workflows/probe-cron.yml). Jadwal `*/15 * * * *` meminta satu siklus setiap seperempat jam. Periksa waktu eksekusi aktual di Actions dan `last_sweep_at` di API. [CI](.github/workflows/ci.yml) memakai PostgreSQL 18 sementara untuk tes.
+- **Pengukuran terjadwal.** Simpan `DATABASE_URL` sebagai secret GitHub Actions untuk [workflow probe](.github/workflows/probe-cron.yml). Jadwal `7,22,37,52 * * * *` meminta satu siklus setiap 15 menit, mulai menit ke-7 setiap jam UTC. [GitHub dapat menunda atau melewatkan eksekusi](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#schedule), terutama saat pergantian jam. Periksa waktu eksekusi aktual di Actions dan `last_sweep_at` di API. [CI](.github/workflows/ci.yml) memakai PostgreSQL 18 sementara untuk tes.
+
+### Memeriksa cakupan probe selama 24 jam
+
+Job yang sukses menunjukkan bahwa satu siklus selesai. Untuk mengetahui apakah setiap interval terisi, jalankan [pemeriksa cron](backend/scripts/verify_cron.py) dari direktori utama dengan GitHub CLI yang sudah login dan koneksi ke database yang dipakai workflow. Pilih waktu mulai pada menit terjadwal, sekurangnya 24 jam yang lalu.
+
+```powershell
+Set-Location backend
+..\.venv\Scripts\python.exe -m scripts.verify_cron --start 2026-12-20T00:07Z
+```
+
+Pemeriksa membagi satu hari menjadi 96 interval berdasarkan waktu pembuatan event `schedule`. Untuk setiap run yang sukses, pemeriksa mencari satu siklus dari region `github-us` yang memuat 16 target berbeda selama run tersebut berlangsung. Eksekusi manual tidak mengisi interval yang kosong. Exit code 0 berarti setiap interval berisi tepat satu run yang sukses dan cocok dengan data PostgreSQL. Jeda terpanjang dihitung dari waktu penyimpanan aktual.
